@@ -28,6 +28,59 @@
     });
   }
 
+  // --- Output report selection -------------------------------------------
+  // Chrome is pickier than IOKit about sendReport(): the reportId and the
+  // exact data length must match a report declared in the device's HID
+  // descriptor, or sendReport() rejects. The Mac app always sent report 0
+  // with 64 bytes; many HID devices instead declare a numbered output
+  // report (e.g. id 2 with 63 data bytes + the id byte on the wire = the
+  // same 64-byte frame). So: read the descriptor via device.collections,
+  // prefer a 64-byte output report, and keep {reportId: 0, 64 bytes} as a
+  // fallback. A config that succeeds is remembered, so fallbacks are only
+  // ever tried once.
+  function reportByteSize(rep) {
+    if (!rep || !rep.items) return 0;
+    var bits = 0;
+    rep.items.forEach(function (it) {
+      bits += (it.reportSize || 0) * (it.reportCount || 0);
+    });
+    return bits / 8;
+  }
+
+  function collectOutputReports(collections, out) {
+    (collections || []).forEach(function (c) {
+      (c.outputReports || []).forEach(function (r) {
+        out.push(r);
+      });
+      collectOutputReports(c.children, out);
+    });
+    return out;
+  }
+
+  function sendConfigsFor(device) {
+    var configs = [];
+    var seen = {};
+    function add(reportId, size) {
+      var key = reportId + '/' + size;
+      if (size > 0 && !seen[key]) {
+        seen[key] = true;
+        configs.push({ reportId: reportId, size: size });
+      }
+    }
+    var declared = collectOutputReports(device && device.collections, []);
+    // Prefer an exactly-64-byte report, then the largest available.
+    declared
+      .slice()
+      .sort(function (a, b) {
+        return reportByteSize(b) - reportByteSize(a);
+      })
+      .forEach(function (r) {
+        add(r.reportId || 0, reportByteSize(r));
+      });
+    add(0, Proto.reportSize); // the IOKit behaviour, as a fallback
+    return configs;
+  }
+
   function HIDLink() {
     this.device = null;
     this.opened = false;
@@ -113,6 +166,8 @@
       this.opened = false;
     }
     this.device = device;
+    this.sendConfigs = sendConfigsFor(device);
+    this.sendConfig = this.sendConfigs[0];
     device.addEventListener('inputreport', this._inputHandler);
     if (!this.opened) {
       await device.open();
@@ -170,13 +225,57 @@
   HIDLink.prototype._write = async function (frameBytes) {
     if (!this.device || !this.opened) throw FlashError('err.disconnected');
     if (frameBytes.length > Proto.reportSize) throw FlashError('err.badFile');
-    var rep = new Uint8Array(Proto.reportSize);
-    rep.set(frameBytes);
-    try {
-      await this.device.sendReport(0, rep);
-    } catch (e) {
-      throw FlashError('err.usb', [(e && e.message) || String(e)]);
+    var configs = this.sendConfigs && this.sendConfigs.length
+      ? this.sendConfigs
+      : [{ reportId: 0, size: Proto.reportSize }];
+    // Try the remembered/working config first, then the other candidates.
+    var ordered = configs.slice();
+    var remembered = this.sendConfig;
+    if (remembered && remembered !== configs[0]) {
+      ordered = [remembered].concat(
+        configs.filter(function (c) {
+          return c !== remembered;
+        })
+      );
     }
+    var lastError = null;
+    var lastConfig = null;
+    // Two rounds: a transient refusal (device busy, endpoint hiccup)
+    // should not abort a whole flash when a retry would have worked.
+    for (var round = 0; round < 2; round++) {
+      for (var i = 0; i < ordered.length; i++) {
+        var cfg = ordered[i];
+        if (cfg.size < frameBytes.length) continue;
+        var rep = new Uint8Array(cfg.size);
+        rep.set(frameBytes);
+        try {
+          await this.device.sendReport(cfg.reportId, rep);
+          this.sendConfig = cfg; // remember what works
+          return;
+        } catch (e) {
+          lastError = e;
+          lastConfig = cfg;
+        }
+      }
+    }
+    // Include the browser's actual error (name + message + what we tried):
+    // a bare '(NaN)' from the %d formatter told the user nothing.
+    var detail =
+      'sendReport failed: ' +
+      (lastError ? lastError.name || 'Error' : 'Error') +
+      ': ' +
+      (lastError && lastError.message ? lastError.message : String(lastError)) +
+      ' (tried ' +
+      ordered
+        .map(function (c) {
+          return 'report ' + c.reportId + ', ' + c.size + ' bytes';
+        })
+        .join('; ') +
+      (lastConfig ? '; last report ' + lastConfig.reportId : '') +
+      ')';
+    var err = FlashError('err.usb', [detail]);
+    err.detail = detail;
+    throw err;
   };
 
   HIDLink.prototype.send = async function (cmd, seq, data) {
@@ -232,6 +331,15 @@
         ', mode 0x' +
         ('0' + info.runFlag.toString(16).toUpperCase()).slice(-2)
     );
+    if (this.sendConfig) {
+      log(
+        'Output report: id ' +
+          this.sendConfig.reportId +
+          ', ' +
+          this.sendConfig.size +
+          ' bytes'
+      );
+    }
     if (!info.inBootloader) throw FlashError('err.notBoot');
     // Every block must be meant for this device and be application data,
     // never a bootloader image.

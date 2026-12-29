@@ -225,7 +225,13 @@
     return raw(key).replace(/%[@d]/g, function (m) {
       if (i >= args.length) return m;
       var v = args[i++];
-      return m === '%d' ? String(parseInt(v, 10)) : String(v);
+      if (m === '%d') {
+        var n = parseInt(v, 10);
+        // Not a number (e.g. a browser error message): show it as-is
+        // instead of "NaN".
+        return isNaN(n) ? String(v) : String(n);
+      }
+      return String(v);
     });
   }
 
@@ -639,6 +645,7 @@
       if (!els.doneDialog.open) els.doneDialog.showModal();
     } catch (e) {
       var text = errorText(e);
+      if (e && e.detail) S.log.push(e.detail);
       S.log.push('Error: ' + text);
       S.busy = false;
       S.stageKey = '';
