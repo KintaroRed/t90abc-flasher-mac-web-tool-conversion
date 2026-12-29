@@ -174,6 +174,7 @@
   /// Firmware versions by build date (from the ALIENTEK change log),
   /// written the way the iron shows them in its menu (V:1.1.6).
   var KNOWN_VERSIONS = {
+    '2026-11-30': '1.1.7',
     '2026-08-17': '1.1.6',
     '2026-05-12': '1.1.5',
     '2026-03-04': '1.1.4',
