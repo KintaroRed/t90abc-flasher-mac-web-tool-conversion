@@ -1,23 +1,36 @@
-# T90ABC Flasher for macOS
+# T90ABC Flasher for macOS — plus a web version for Chrome
 
-**Update the firmware and change the boot logo of ALIENTEK T90A / T90B / T90C soldering irons on a Mac. No Windows needed.**
+**Update the firmware and change the boot logo of ALIENTEK T90A / T90B / T90C soldering irons on a Mac — or right in Chrome. No Windows needed.**
 
 ![T90ABC Flasher](docs/screenshot.png)
 
-The official ALIENTEK updater (`ATK_T90.exe`) runs only on Windows. T90ABC Flasher is a small native Mac app that speaks the same USB protocol, so you can update your iron straight from macOS.
+The official ALIENTEK updater (`ATK_T90.exe`) runs only on Windows. The original project is a small native Mac app that speaks the same USB protocol, so you can update your iron straight from macOS. **This repository is a conversion of that Mac app into a web app as well** (see the note below) — the macOS app (`Sources/`, `build.sh`) is still here unchanged, and the web version lives in [`docs/`](docs/).
 
 - Updates the firmware from the official ALIENTEK package (ZIP, folder or `.atk` file)
 - Changes the boot logo: English, Chinese or your own image
 - Shows the version of each firmware in the package (for example 1.1.6)
-- Tells you when a new version of the app is available
+- Tells you when a new version of the app is available (Mac app)
 - Runs on Apple Silicon (M1 and newer) and Intel Macs with macOS 13 Ventura or later
+- Web version for Chrome/Edge on macOS, Windows and Linux — nothing to install
 - Interface in English, Russian, Ukrainian, Spanish, Portuguese, German and Chinese
 
 > Unofficial tool, not affiliated with or endorsed by ALIENTEK. Use at your own risk.
 
+## About this repository — a vibe-coded web conversion
+
+This started as a fork of the original macOS project, [**flashbench/t90abc-flasher-mac**](https://github.com/flashbench/t90abc-flasher-mac). In December 2026 the owner of this repository had an AI coding agent ("vibe coding") convert it from a Mac-only Swift/IOKit app into a web app too:
+
+- **Original:** native macOS app in Swift (`Sources/App.swift`, `Sources/Protocol.swift`), talking to the iron via IOKit. All the hard work — finding the ALIENTEK USB protocol (`VID 0x19F5`, `PID 0x3245`), the frame format, the `.atk` layout, the logo encoding — is the original author's.
+- **This conversion, vibe-coded with AI:** the web version in [`docs/`](docs/) is a from-scratch port to HTML/CSS/JavaScript using Chrome's [WebHID API](https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API) in place of IOKit. The protocol code ([`docs/js/protocol.js`](docs/js/protocol.js)) is a byte-for-byte port of `Sources/Protocol.swift`, the UI follows the Mac app, and all seven language translations were carried over. The browser replaces IOKit/`ditto` with built-in APIs (WebHID, `DecompressionStream` for ZIPs, Canvas for the logo, Wake Lock).
+- **How it was tested:** automated tests run the protocol, ZIP reader and the whole flashing sequence against a simulated iron (`node --test tests/*.test.js`), and the web version was then exercised on a real T90A/B/C iron — which caught and fixed real-hardware issues (error reporting, report selection, mid-flash retries) documented in the commit/PR history here.
+
+Because the web code was vibe-coded with AI, treat it like any newly written tool: everything is open source and testable in this repo, but give your first flash a watch. It is a community conversion — **not affiliated with or endorsed by ALIENTEK, and not written by the original macOS author.**
+
+Licensing: the original Mac app is MIT-licensed ([LICENSE](LICENSE)); the web conversion in this repository is released under the same MIT license.
+
 ## Web version (Chrome)
 
-The same flasher also runs as a static web app from [`docs/`](docs/) — no install, works on macOS, Windows and Linux from the browser. It talks to the iron through [WebHID](https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API): the page asks Chrome for access to the T90 (VID `0x19F5`, PID `0x3245`) and then speaks the identical USB protocol as the Mac app ([`docs/js/protocol.js`](docs/js/protocol.js) is a port of [`Sources/Protocol.swift`](Sources/Protocol.swift)).
+**Try it live: [kintarored.github.io/t90abc-flasher-mac-web-tool-conversion](https://kintarored.github.io/t90abc-flasher-mac-web-tool-conversion/)** — the same flasher also runs as a static web app from [`docs/`](docs/) — no install, works on macOS, Windows and Linux from the browser. It talks to the iron through [WebHID](https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API): the page asks Chrome for access to the T90 (VID `0x19F5`, PID `0x3245`) and then speaks the identical USB protocol as the Mac app ([`docs/js/protocol.js`](docs/js/protocol.js) is a port of [`Sources/Protocol.swift`](Sources/Protocol.swift)).
 
 - **Browser:** Chrome or Edge (desktop). Firefox and Safari have no WebHID and show a notice instead — the rest of the page (choosing a package, logo preview) still works there.
 - **Secure origin required:** WebHID is only available over HTTPS or on `localhost`. The page itself makes no other network requests; your firmware files never leave the browser.
@@ -89,7 +102,7 @@ Select **Custom image** and pick any picture. The best size is **160 × 40 pixel
 
 ## Security and privacy
 
-- **Open source.** All code is in this repository. There are no third-party libraries.
+- **Open source.** All code is in this repository. There are no third-party libraries. (The web conversion was vibe-coded with AI assistance — see [About this repository](#about-this-repository--a-vibe-coded-web-conversion); its protocol, ZIP reader and flashing sequence are covered by automated tests in [`tests/`](tests/), and its safety checks mirror the Mac app's.)
 - **No data collection.** The app contacts only `api.github.com`, to check for a newer version. Nothing about you or your Mac is sent. The web version makes no requests at all beyond fetching the page itself: firmware packages and images are read locally in the browser and never uploaded.
 - **Firmware comes only from ALIENTEK.** No firmware files are included in this repository or in the app.
 - **Built-in safety checks.** The app writes only to an ALIENTEK T90 in update mode, accepts only firmware made for this device type, refuses blocks that could overwrite the iron's bootloader, and rejects damaged or oversized files.
@@ -134,7 +147,7 @@ In update mode the iron is a USB HID device (VID `0x19F5`, PID `0x3245`). Frames
 | `0x14` | End of block |
 | `0x15` | Finish and restart |
 
-Firmware data from `.atk` files is sent unchanged; the iron decrypts it itself. The logo block is `"ATKLOGO\0"`, width, height and RGB565 pixels, with every byte inverted. See [`Sources/Protocol.swift`](Sources/Protocol.swift).
+Firmware data from `.atk` files is sent unchanged; the iron decrypts it itself. The logo block is `"ATKLOGO\0"`, width, height and RGB565 pixels, with every byte inverted. See [`Sources/Protocol.swift`](Sources/Protocol.swift) for the original implementation and [`docs/js/protocol.js`](docs/js/protocol.js) for the web port, which sends the identical frames over WebHID (`docs/js/hid.js`).
 
 ## License
 
