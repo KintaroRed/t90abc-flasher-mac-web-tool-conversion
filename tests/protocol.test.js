@@ -3,7 +3,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const P = require('../web/js/protocol.js');
+const P = require('../docs/js/protocol.js');
 const { Proto } = P;
 
 function u8(arr) {
