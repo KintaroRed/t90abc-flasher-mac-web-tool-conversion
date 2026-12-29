@@ -37,6 +37,8 @@
       'web.aboutText':
         'Unofficial web tool for updating ALIENTEK T90A / T90B / T90C soldering irons from Chrome.\n\nNot affiliated with ALIENTEK. Use at your own risk: the author is not responsible for any damage.',
       'web.dropHere': 'Drop the firmware package or a logo image here',
+      'web.confirmSeparate':
+        'Tip: on some irons, flashing firmware and logo together can leave an "error: qc" screen afterwards. If that happens: press both buttons together, then flash only the auto-rotation fix, then the firmware again — both without the logo — and install the logo last, on its own.',
     },
     ru: {
       'web.connect': 'Подключить паяльник…',
@@ -54,6 +56,8 @@
       'web.aboutText':
         'Неофициальный веб-инструмент для обновления паяльников ALIENTEK T90A / T90B / T90C из Chrome.\n\nНе связана с компанией ALIENTEK. Используйте на свой риск: автор не несёт ответственности за возможный ущерб.',
       'web.dropHere': 'Перетащите сюда пакет прошивки или картинку логотипа',
+      'web.confirmSeparate':
+        'Совет: на некоторых паяльниках одновременная прошивка и логотипа может оставить экран «error: qc». Если так случится: нажмите обе кнопки вместе, затем прошейте только исправление авто-поворота, потом снова прошивку — оба раза без логотипа, а логотип поставьте последним, отдельно.',
     },
     uk: {
       'web.connect': 'Підключити паяльник…',
@@ -71,6 +75,8 @@
       'web.aboutText':
         "Неофіційний вебінструмент для оновлення паяльників ALIENTEK T90A / T90B / T90C із Chrome.\n\nНе пов'язана з компанією ALIENTEK. Використовуйте на власний ризик: автор не несе відповідальності за можливий збиток.",
       'web.dropHere': 'Перетягніть сюди пакет прошивки або картинку логотипа',
+      'web.confirmSeparate':
+        'Порада: на деяких паяльниках одночасне прошивання та логотипа може лишити екран «error: qc». Якщо так станеться: натисніть обидві кнопки разом, потім прошийте лише виправлення автоповороту, далі знову прошивку — обидва рази без логотипа, а логотип встановіть останнім, окремо.',
     },
     es: {
       'web.connect': 'Conectar el soldador…',
@@ -88,6 +94,8 @@
       'web.aboutText':
         'Herramienta web no oficial para actualizar los soldadores ALIENTEK T90A / T90B / T90C desde Chrome.\n\nNo está afiliada a ALIENTEK. Úsala bajo tu propia responsabilidad: el autor no se hace responsable de posibles daños.',
       'web.dropHere': 'Suelta aquí el paquete de firmware o una imagen de logo',
+      'web.confirmSeparate':
+        'Consejo: en algunos soldadores, grabar el firmware y el logo a la vez puede dejar una pantalla «error: qc». Si ocurre: pulsa ambos botones a la vez, luego graba solo la corrección de autorrotación y después el firmware otra vez, ambos sin el logo, e instala el logo al final, por separado.',
     },
     pt: {
       'web.connect': 'Conectar o ferro de solda…',
@@ -105,6 +113,8 @@
       'web.aboutText':
         'Ferramenta web não oficial para atualizar ferros de solda ALIENTEK T90A / T90B / T90C pelo Chrome.\n\nNão é afiliada à ALIENTEK. Use por sua conta e risco: o autor não se responsabiliza por eventuais danos.',
       'web.dropHere': 'Solte o pacote de firmware ou uma imagem de logo aqui',
+      'web.confirmSeparate':
+        'Dica: em alguns ferros, gravar o firmware e o logo juntos pode deixar uma tela «error: qc». Se acontecer: pressione os dois botões juntos, depois grave apenas a correção da rotação automática e depois o firmware novamente — ambos sem o logo — e instale o logo por último, separadamente.',
     },
     de: {
       'web.connect': 'Lötkolben verbinden…',
@@ -122,6 +132,8 @@
       'web.aboutText':
         'Inoffizielles Web-Tool zum Aktualisieren von ALIENTEK-Lötkolben T90A / T90B / T90C über Chrome.\n\nNicht mit ALIENTEK verbunden. Nutzung auf eigene Gefahr: Der Autor haftet nicht für mögliche Schäden.',
       'web.dropHere': 'Firmware-Paket oder Logo-Bild hier ablegen',
+      'web.confirmSeparate':
+        'Tipp: Bei manchen Lötkolben kann gleichzeitiges Flashen von Firmware und Logo hinterher einen „error: qc“-Bildschirm hinterlassen. Falls das passiert: beide Tasten kurz zusammen drücken, dann nur den Fix für automatische Drehung flashen, danach die Firmware erneut — beides ohne Logo — und das Logo zuletzt einzeln installieren.',
     },
     zh: {
       'web.connect': '连接烙铁…',
@@ -138,6 +150,8 @@
       'web.aboutText':
         '非官方网页工具，可在 Chrome 中升级 ALIENTEK T90A / T90B / T90C 烙铁。\n\n与 ALIENTEK 公司无关。使用风险自负：作者不对任何可能的损坏负责。',
       'web.dropHere': '把固件包或开机画面图片拖到这里',
+      'web.confirmSeparate':
+        '提示：在某些烙铁上同时刷固件和开机画面可能导致之后出现“error: qc”界面。如果发生这种情况：同时按两个按键，然后只刷自动旋转修复，再刷一次固件——两次都不要带开机画面，最后单独安装开机画面。',
     },
   };
 
@@ -595,7 +609,8 @@
     S.pendingConfirm = { fw: fw, logo: logo };
     var title = fw && logo ? t('confirm.fwLogo') : fw ? t('confirm.fw') : t('confirm.logo');
     els.confirmTitle.textContent = title;
-    els.confirmText.textContent = t('confirm.msg');
+    els.confirmText.textContent =
+      t('confirm.msg') + (fw && logo ? '\n\n' + t('web.confirmSeparate') : '');
     if (!els.confirmDialog.open) els.confirmDialog.showModal();
   }
 
