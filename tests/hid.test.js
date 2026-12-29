@@ -19,6 +19,8 @@ class MockDevice {
     this.devType = opts.devType == null ? 0x0208 : opts.devType;
     this.failNextData = opts.failNextData || 0;
     this.silent = !!opts.silent;
+    this.collections = opts.collections || [];
+    this.throwForReportIds = opts.throwForReportIds || [];
   }
   addEventListener(type, fn) {
     (this.listeners[type] = this.listeners[type] || []).push(fn);
@@ -44,6 +46,11 @@ class MockDevice {
   }
   async sendReport(reportId, data) {
     this.sent.push({ reportId, data: Uint8Array.from(data) });
+    if (this.throwForReportIds.indexOf(reportId) >= 0) {
+      const e = new Error('no such output report');
+      e.name = 'InvalidAccessError';
+      throw e;
+    }
     if (this.silent) return;
     const cmd = data[1];
     const seq = data[2];
@@ -151,6 +158,71 @@ test('switching devices closes the old one and opens the new one', async () => {
   assert.equal(link.device, other);
   const info = await link.devInfo();
   assert.equal(info.inBootloader, true);
+});
+
+test('uses the output report declared in the HID descriptor', async () => {
+  // Numbered report: id 2, 63 data bytes (504 bits) — +1 id byte on the
+  // wire = the 64-byte frame the iron expects.
+  const collections = [
+    {
+      outputReports: [
+        { reportId: 2, items: [{ reportSize: 504, reportCount: 1 }] },
+      ],
+    },
+  ];
+  const { link, device } = await linkedMock({ collections });
+  await link._write(new Uint8Array([0xaf, 0x10, 0, 0, 0x41]));
+  assert.equal(device.sent[0].reportId, 2);
+  assert.equal(device.sent[0].data.length, 63);
+  assert.deepEqual([...device.sent[0].data.subarray(0, 5)], [0xaf, 0x10, 0, 0, 0x41]);
+});
+
+test('falls back when sendReport rejects the declared report', async () => {
+  const collections = [
+    {
+      outputReports: [
+        { reportId: 7, items: [{ reportSize: 512, reportCount: 1 }] },
+      ],
+    },
+  ];
+  const { link, device } = await linkedMock({
+    collections,
+    throwForReportIds: [7],
+  });
+  await link._write(new Uint8Array([0xaf, 0x10, 0, 0, 0x41]));
+  // First attempt (report 7) rejected, fallback (report 0, 64 B) worked.
+  assert.deepEqual(
+    device.sent.map((s) => s.reportId),
+    [7, 0]
+  );
+  assert.equal(device.sent[1].data.length, 64);
+  // The working config is remembered: no more failing attempts.
+  await link._write(new Uint8Array([0xaf, 0x10, 0, 0, 0x41]));
+  assert.deepEqual(
+    device.sent.map((s) => s.reportId),
+    [7, 0, 0]
+  );
+});
+
+test('USB errors carry the browser error text, not NaN', async () => {
+  const { link } = await linkedMock({
+    throwForReportIds: [0],
+    collections: [
+      {
+        outputReports: [
+          { reportId: 0, items: [{ reportSize: 512, reportCount: 1 }] },
+        ],
+      },
+    ],
+  });
+  await assert.rejects(link._write(new Uint8Array([1, 2, 3])), (e) => {
+    return (
+      e.key === 'err.usb' &&
+      e.detail.indexOf('InvalidAccessError') >= 0 &&
+      e.detail.indexOf('no such output report') >= 0 &&
+      e.args[0].indexOf('NaN') < 0
+    );
+  });
 });
 
 test('times out when the iron does not respond', async () => {
