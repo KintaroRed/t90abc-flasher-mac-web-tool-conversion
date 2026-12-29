@@ -17,7 +17,7 @@ The official ALIENTEK updater (`ATK_T90.exe`) runs only on Windows. T90ABC Flash
 
 ## Web version (Chrome)
 
-The same flasher also runs as a static web app in [`web/`](web/) — no install, works on macOS, Windows and Linux from the browser. It talks to the iron through [WebHID](https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API): the page asks Chrome for access to the T90 (VID `0x19F5`, PID `0x3245`) and then speaks the identical USB protocol as the Mac app ([`web/js/protocol.js`](web/js/protocol.js) is a port of [`Sources/Protocol.swift`](Sources/Protocol.swift)).
+The same flasher also runs as a static web app from [`docs/`](docs/) — no install, works on macOS, Windows and Linux from the browser. It talks to the iron through [WebHID](https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API): the page asks Chrome for access to the T90 (VID `0x19F5`, PID `0x3245`) and then speaks the identical USB protocol as the Mac app ([`docs/js/protocol.js`](docs/js/protocol.js) is a port of [`Sources/Protocol.swift`](Sources/Protocol.swift)).
 
 - **Browser:** Chrome or Edge (desktop). Firefox and Safari have no WebHID and show a notice instead — the rest of the page (choosing a package, logo preview) still works there.
 - **Secure origin required:** WebHID is only available over HTTPS or on `localhost`. The page itself makes no other network requests; your firmware files never leave the browser.
@@ -26,10 +26,10 @@ The same flasher also runs as a static web app in [`web/`](web/) — no install,
 **Run or publish it**
 
 ```bash
-python3 -m http.server 8000 --directory web   # then open http://localhost:8000
+python3 -m http.server 8000 --directory docs   # then open http://localhost:8000
 ```
 
-To publish, enable GitHub Pages for this repository with source = the `/web` folder (Settings → Pages → Deploy from a branch → `/web`), or drop the `web/` folder on any static host. Tests (protocol vectors, ZIP reader, and the flashing sequence against a simulated iron) run with `node --test tests/*.test.js`, no hardware needed.
+To publish, enable GitHub Pages for this repository with source = the **`/docs`** folder (Settings → Pages → Deploy from a branch → `main` → `/docs` — GitHub's branch deploy only offers `/ (root)` and `/docs`, and the web app lives in `/docs` alongside the screenshot images), or copy the contents of `docs/` to any static host. Tests (protocol vectors, ZIP reader, and the flashing sequence against a simulated iron) run with `node --test tests/*.test.js`, no hardware needed.
 
 ## Download
 

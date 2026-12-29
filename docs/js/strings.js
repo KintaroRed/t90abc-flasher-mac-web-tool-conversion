@@ -1,5 +1,5 @@
 // UI translations ported 1:1 from Sources/Strings.swift (generated from it).
-// Keys use Swift-style format specifiers (%@, %d); web/js/app.js formats them.
+// Keys use Swift-style format specifiers (%@, %d); docs/js/app.js formats them.
 // Web-only strings live in app.js (EXTRA_STRINGS), not here.
 (function (global) {
   'use strict';

@@ -19,4 +19,4 @@ Do not open a public issue for security problems. Include the app version, your 
 - Makes one network request on launch, to `api.github.com`, to check for a newer release. No personal data is sent and there is no analytics.
 - Opens links only in your web browser, and update downloads only from `github.com`.
 
-The web version (`web/`) does the same over WebHID: it talks only to a T90 in update mode, reads package/image files locally in the browser (ZIP entries are inflated in memory with the stated size limits; nothing is uploaded, written to disk, or sent anywhere), and makes no network requests of its own.
+The web version (`docs/`, served by GitHub Pages) does the same over WebHID: it talks only to a T90 in update mode, reads package/image files locally in the browser (ZIP entries are inflated in memory with the stated size limits; nothing is uploaded, written to disk, or sent anywhere), and makes no network requests of its own.

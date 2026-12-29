@@ -4,8 +4,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const P = require('../web/js/protocol.js');
-const { HIDLink } = require('../web/js/hid.js');
+const P = require('../docs/js/protocol.js');
+const { HIDLink } = require('../docs/js/hid.js');
 const { Proto } = P;
 
 class MockDevice {
