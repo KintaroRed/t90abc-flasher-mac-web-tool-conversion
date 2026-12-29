@@ -170,6 +170,7 @@ test('rgb565LE conversion', () => {
 });
 
 test('known versions and prettyDate', () => {
+  assert.equal(P.KNOWN_VERSIONS['2026-11-30'], '1.1.7'); // confirmed on-device (Ver Info)
   assert.equal(P.KNOWN_VERSIONS['2026-08-17'], '1.1.6');
   assert.equal(P.KNOWN_VERSIONS['2025-07-14'], '1.0.0');
   assert.equal(P.prettyDate('2026-08-17'), '17.08.2026');

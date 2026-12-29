@@ -8,7 +8,7 @@ The official ALIENTEK updater (`ATK_T90.exe`) runs only on Windows. The original
 
 - Updates the firmware from the official ALIENTEK package (ZIP, folder or `.atk` file)
 - Changes the boot logo: English, Chinese or your own image
-- Shows the version of each firmware in the package (for example 1.1.6)
+- Shows the version of each firmware in the package (for example 1.1.7)
 - Tells you when a new version of the app is available (Mac app)
 - Runs on Apple Silicon (M1 and newer) and Intel Macs with macOS 13 Ventura or later
 - Web version for Chrome/Edge on macOS, Windows and Linux — nothing to install
