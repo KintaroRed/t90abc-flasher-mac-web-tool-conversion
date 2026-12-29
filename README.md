@@ -15,6 +15,22 @@ The official ALIENTEK updater (`ATK_T90.exe`) runs only on Windows. T90ABC Flash
 
 > Unofficial tool, not affiliated with or endorsed by ALIENTEK. Use at your own risk.
 
+## Web version (Chrome)
+
+The same flasher also runs as a static web app in [`web/`](web/) — no install, works on macOS, Windows and Linux from the browser. It talks to the iron through [WebHID](https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API): the page asks Chrome for access to the T90 (VID `0x19F5`, PID `0x3245`) and then speaks the identical USB protocol as the Mac app ([`web/js/protocol.js`](web/js/protocol.js) is a port of [`Sources/Protocol.swift`](Sources/Protocol.swift)).
+
+- **Browser:** Chrome or Edge (desktop). Firefox and Safari have no WebHID and show a notice instead — the rest of the page (choosing a package, logo preview) still works there.
+- **Secure origin required:** WebHID is only available over HTTPS or on `localhost`. The page itself makes no other network requests; your firmware files never leave the browser.
+- **How to use:** open the deployed page → click **Connect soldering iron…** and pick the device → turn the iron off, hold **B** and plug in the USB-C data cable → choose the firmware package (ZIP, folder or `.atk`; drag & drop works too) → **Update firmware** / **Install logo only**. Chrome remembers the permission, so later visits reconnect automatically. Keep the tab open while flashing — the page asks the browser to keep the screen awake and warns before the tab closes.
+
+**Run or publish it**
+
+```bash
+python3 -m http.server 8000 --directory web   # then open http://localhost:8000
+```
+
+To publish, enable GitHub Pages for this repository with source = the `/web` folder (Settings → Pages → Deploy from a branch → `/web`), or drop the `web/` folder on any static host. Tests (protocol vectors, ZIP reader, and the flashing sequence against a simulated iron) run with `node --test tests/*.test.js`, no hardware needed.
+
 ## Download
 
 **[Download T90ABC-Flasher-macOS.zip](https://github.com/flashbench/t90abc-flasher-mac/releases/latest/download/T90ABC-Flasher-macOS.zip)** (latest version)
@@ -64,6 +80,8 @@ Select **Custom image** and pick any picture. The best size is **160 × 40 pixel
 |---|---|
 | *Soldering iron not connected* | Use a USB-C **data** cable (some cables only charge). Hold button B *before* plugging in. |
 | *The iron is not in update mode* | Unplug the cable, hold button B and plug it in again. |
+| *WebHID is not available* (web version) | Use Chrome or Edge over HTTPS (or `localhost`). Firefox/Safari cannot talk to USB devices from a page. |
+| *The iron is missing from the device picker* (web version) | Plug the iron in (holding B) *before* opening the picker, use a USB-C **data** cable, then click **Connect soldering iron…** again. |
 | Auto-rotation behaves incorrectly after an update | Select the *auto-rotation fix* in the firmware list, install it once, then install the latest firmware again. |
 | The boot logo is Chinese again after a firmware update | Keep **Also install the logo selected below** checked when updating. |
 | macOS says the app is damaged or cannot be opened | Follow [First launch](#first-launch). |
@@ -71,7 +89,7 @@ Select **Custom image** and pick any picture. The best size is **160 × 40 pixel
 ## Security and privacy
 
 - **Open source.** All code is in this repository. There are no third-party libraries.
-- **No data collection.** The app contacts only `api.github.com`, to check for a newer version. Nothing about you or your Mac is sent.
+- **No data collection.** The app contacts only `api.github.com`, to check for a newer version. Nothing about you or your Mac is sent. The web version makes no requests at all beyond fetching the page itself: firmware packages and images are read locally in the browser and never uploaded.
 - **Firmware comes only from ALIENTEK.** No firmware files are included in this repository or in the app.
 - **Built-in safety checks.** The app writes only to an ALIENTEK T90 in update mode, accepts only firmware made for this device type, refuses blocks that could overwrite the iron's bootloader, and rejects damaged or oversized files.
 
