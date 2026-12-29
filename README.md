@@ -83,6 +83,7 @@ Select **Custom image** and pick any picture. The best size is **160 × 40 pixel
 | *WebHID is not available* (web version) | Use Chrome or Edge over HTTPS (or `localhost`). Firefox/Safari cannot talk to USB devices from a page. |
 | *The iron is missing from the device picker* (web version) | Plug the iron in (holding B) *before* opening the picker, use a USB-C **data** cable, then click **Connect soldering iron…** again. |
 | Auto-rotation behaves incorrectly after an update | Select the *auto-rotation fix* in the firmware list, install it once, then install the latest firmware again. |
+| *error: qc* on the iron's screen after an update | Press both buttons together briefly, then flash only the *auto-rotation fix* (with **Also install the logo…** unchecked), then the latest firmware again (also without the logo), and install the logo last on its own with **Install logo only**. Flashing firmware and logo together in one run can trigger this; the iron is not bricked and still enters update mode normally. |
 | The boot logo is Chinese again after a firmware update | Keep **Also install the logo selected below** checked when updating. |
 | macOS says the app is damaged or cannot be opened | Follow [First launch](#first-launch). |
 
