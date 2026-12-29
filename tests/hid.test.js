@@ -21,6 +21,7 @@ class MockDevice {
     this.silent = !!opts.silent;
     this.collections = opts.collections || [];
     this.throwForReportIds = opts.throwForReportIds || [];
+    this.failDataSendTimes = opts.failDataSendTimes || 0;
   }
   addEventListener(type, fn) {
     (this.listeners[type] = this.listeners[type] || []).push(fn);
@@ -54,6 +55,12 @@ class MockDevice {
     if (this.silent) return;
     const cmd = data[1];
     const seq = data[2];
+    if (cmd === Proto.sendData && this.failDataSendTimes > 0) {
+      this.failDataSendTimes--;
+      const e = new Error('transient endpoint refusal');
+      e.name = 'UnknownError';
+      throw e;
+    }
     if (cmd === Proto.getDevInfo) {
       const d = new Uint8Array(21);
       d[0] = this.devType & 0xff;
@@ -223,6 +230,18 @@ test('USB errors carry the browser error text, not NaN', async () => {
       e.args[0].indexOf('NaN') < 0
     );
   });
+});
+
+test('transient sendReport failures during a chunk are retried, not fatal', async () => {
+  // sendReport refuses 3 times in a row on data chunks (seen on real
+  // hardware when the logo block started after the firmware block).
+  // _write's two rounds absorb 2; the chunk retry must absorb the rest.
+  const { link, device } = await linkedMock({ failDataSendTimes: 3 });
+  const logs = [];
+  await link.flash([fwBlock()], { log: (s) => logs.push(s) });
+  assert.ok(logs.includes('Finish: OK'));
+  const seq0 = device.sent.filter((s) => s.data[1] === 0x13 && s.data[2] === 0);
+  assert.equal(seq0.length, 4); // 3 refusals + 1 accepted, same seq
 });
 
 test('times out when the iron does not respond', async () => {

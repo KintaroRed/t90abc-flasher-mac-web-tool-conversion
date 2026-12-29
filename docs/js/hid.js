@@ -369,7 +369,16 @@
         var chunk = b.data.subarray(off, Math.min(off + b.chunk, b.data.length));
         var ok = false;
         for (var attempt = 0; attempt < 4 && !ok; attempt++) {
-          ok = await this.statusOK(Proto.sendData, seq, chunk);
+          try {
+            ok = await this.statusOK(Proto.sendData, seq, chunk);
+          } catch (e) {
+            // A transient sendReport refusal must not abort the flash
+            // halfway: retry the same chunk, like a rejected reply.
+            // (Observed on real hardware right after the firmware block,
+            // when the logo block started.)
+            if (e && e.key === 'err.usb') ok = false;
+            else throw e;
+          }
         }
         if (!ok) throw FlashError('err.packet', [seq]);
         seq = (seq + 1) & 0xff;
@@ -381,6 +390,9 @@
       }
       await this.send(Proto.sendEnd);
       log('Block written');
+      // Give the iron a moment to finish the block before the next
+      // block header — seen needed over WebHID after long transfers.
+      await sleep(100);
     }
 
     await sleep(100);

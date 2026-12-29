@@ -6,7 +6,9 @@
 <title>T90ABC Flasher — web version for Chrome</title>
 <meta name="description" content="Update the firmware and boot logo of ALIENTEK T90A / T90B / T90C soldering irons from Chrome — no Windows needed.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css">
+<!-- Asset URLs carry ?v=N: bump N whenever js/css changes, or browsers
+     keep serving the stale cached copy after a deploy. -->
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <div class="window" id="window">
@@ -162,10 +164,10 @@
 
 <noscript><p style="text-align:center;padding:1rem">T90ABC Flasher (web) needs JavaScript and Chrome with WebHID.</p></noscript>
 
-<script src="js/strings.js"></script>
-<script src="js/protocol.js"></script>
-<script src="js/zip.js"></script>
-<script src="js/hid.js"></script>
-<script src="js/app.js"></script>
+<script src="js/strings.js?v=2"></script>
+<script src="js/protocol.js?v=2"></script>
+<script src="js/zip.js?v=2"></script>
+<script src="js/hid.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
 </body>
 </html>
