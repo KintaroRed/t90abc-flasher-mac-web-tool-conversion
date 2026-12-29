@@ -1,0 +1,159 @@
+// Flash-sequence tests against a simulated T90 bootloader (mock WebHID
+// device). No hardware needed: the mock answers devInfo and per-chunk
+// status replies exactly like the real iron does.
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const P = require('../web/js/protocol.js');
+const { HIDLink } = require('../web/js/hid.js');
+const { Proto } = P;
+
+class MockDevice {
+  constructor(opts) {
+    opts = opts || {};
+    this.vendorId = Proto.vid;
+    this.productId = Proto.pid;
+    this.listeners = {};
+    this.sent = [];
+    this.runFlag = opts.runFlag == null ? 0xb0 : opts.runFlag;
+    this.devType = opts.devType == null ? 0x0208 : opts.devType;
+    this.failNextData = opts.failNextData || 0;
+    this.silent = !!opts.silent;
+  }
+  addEventListener(type, fn) {
+    (this.listeners[type] = this.listeners[type] || []).push(fn);
+  }
+  async open() {
+    this.openCount = (this.openCount || 0) + 1;
+  }
+  async close() {
+    this.closed = true;
+  }
+  reply(cmd, seq, payload) {
+    const frame = new Uint8Array(64);
+    frame[0] = 0xdf;
+    frame[1] = cmd;
+    frame[2] = seq;
+    frame[3] = payload.length;
+    frame.set(payload, 4);
+    const ev = {
+      data: new DataView(frame.buffer, frame.byteOffset, frame.byteLength),
+      reportId: 0,
+    };
+    (this.listeners['inputreport'] || []).forEach((fn) => fn(ev));
+  }
+  async sendReport(reportId, data) {
+    this.sent.push({ reportId, data: Uint8Array.from(data) });
+    if (this.silent) return;
+    const cmd = data[1];
+    const seq = data[2];
+    if (cmd === Proto.getDevInfo) {
+      const d = new Uint8Array(21);
+      d[0] = this.devType & 0xff;
+      d[1] = (this.devType >> 8) & 0xff;
+      d[2] = 20;
+      d[5] = this.runFlag;
+      d[18] = 26;
+      d[19] = 1;
+      d[20] = 8;
+      this.reply(cmd, seq, d);
+    } else {
+      let payload = [0];
+      if (cmd === Proto.sendData && this.failNextData > 0) {
+        this.failNextData--;
+        payload = [1]; // rejected once: the link must retry the same chunk
+      }
+      this.reply(cmd, seq, payload);
+    }
+  }
+  commands() {
+    return this.sent.map((s) => s.data[1]);
+  }
+}
+
+async function linkedMock(opts) {
+  const link = new HIDLink();
+  const device = new MockDevice(opts);
+  await link._attach(device);
+  return { link, device };
+}
+
+function fwBlock() {
+  const header = new Uint8Array([
+    0x08, 0x02, 0, 0, 0xa0, 4, 10, 0, 0, 0, 26, 1, 8,
+  ]);
+  return new P.FwBlock(header, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
+}
+
+test('flash writes firmware then logo, with chunk retry', async () => {
+  const { link, device } = await linkedMock({ failNextData: 1 });
+  const logo = P.Logo.block(new Uint8Array([0x00, 0xf8]));
+  const progress = [];
+  const stages = [];
+  const logs = [];
+  await link.flash([fwBlock(), logo], {
+    progress: (p) => progress.push(p),
+    stage: (k) => stages.push(k),
+    log: (s) => logs.push(s),
+  });
+
+  assert.deepEqual(device.commands(), [
+    0x10, // devInfo
+    0x11, 0x12, // setFwInfo, startSend
+    0x13, 0x13, 0x13, 0x13, // 3 chunks of 4+4+2, first one retried
+    0x14, // sendEnd
+    0x11, 0x12, 0x13, 0x14, // logo block (1 chunk)
+    0x15, // finish
+  ]);
+  // Every report is padded to 64 bytes, report ID 0.
+  for (const s of device.sent) {
+    assert.equal(s.reportId, 0);
+    assert.equal(s.data.length, 64);
+  }
+  // Chunk sequence numbers: retry reuses seq 0; the rest increment.
+  const dataSeqs = device.sent
+    .filter((s) => s.data[1] === 0x13)
+    .map((s) => s.data[2]);
+  assert.deepEqual(dataSeqs, [0, 0, 1, 2, 0]);
+  // First chunk payload and the setFwInfo header went out intact.
+  assert.deepEqual([...device.sent[3].data.subarray(4, 8)], [1, 2, 3, 4]);
+  assert.deepEqual([...device.sent[1].data.subarray(4, 17)], [...fwBlock().header]);
+  // Finish carries [0xA0].
+  const finish = device.sent[device.sent.length - 1];
+  assert.equal(finish.data[3], 1);
+  assert.equal(finish.data[4], 0xa0);
+
+  assert.deepEqual(stages, ['progress.writingFw', 'progress.writingLogo']);
+  assert.equal(progress[progress.length - 1], 1);
+  assert.ok(logs.some((l) => l.indexOf('Device 0x0208') === 0));
+  assert.ok(logs.includes('Finish: OK'));
+});
+
+test('refuses firmware for a different device type', async () => {
+  const { link, device } = await linkedMock({ devType: 0x0209 });
+  await assert.rejects(link.flash([fwBlock()], {}), (e) => e.key === 'err.wrongDevice');
+  // Nothing but the devInfo probe was sent.
+  assert.deepEqual(device.commands(), [0x10]);
+});
+
+test('refuses when the iron is not in update mode', async () => {
+  const { link, device } = await linkedMock({ runFlag: 0x10 });
+  await assert.rejects(link.flash([fwBlock()], {}), (e) => e.key === 'err.notBoot');
+  assert.deepEqual(device.commands(), [0x10]);
+});
+
+test('switching devices closes the old one and opens the new one', async () => {
+  const { link, device } = await linkedMock({});
+  const other = new MockDevice({});
+  await link._attach(other);
+  assert.equal(device.closed, true);
+  assert.equal(other.openCount, 1);
+  assert.equal(link.device, other);
+  const info = await link.devInfo();
+  assert.equal(info.inBootloader, true);
+});
+
+test('times out when the iron does not respond', async () => {
+  const { link } = await linkedMock({ silent: true });
+  await assert.rejects(link.flash([fwBlock()], {}), (e) => e.key === 'err.noResponse');
+});
